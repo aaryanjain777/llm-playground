@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Playground</title>
+  <style>
+    :root {
+      --bg: #0e0e10;
+      --panel: #16161a;
+      --panel-2: #1d1d22;
+      --code-bg: #0a0a0c;
+      --border: #2a2a31;
+      --text: #d4d4d8;
+      --text-strong: #f0f0f3;
+      --muted: #8b8b95;
+      --faint: #55555e;
+      --accent: #f55036;
+      --accent-hover: #ff6248;
+      --accent-dim: #2e1611;
+      --accent-border: #5a2a20;
+      --green: #22c55e;
+      --green-dim: #0f2a1a;
+      --amber: #f5a524;
+      --amber-dim: #33260c;
+      --blue: #60a5fa;
+      --blue-dim: #122138;
+      --red: #f26b6b;
+      --red-dim: #2e1515;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      flex-shrink: 0;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-strong);
+      letter-spacing: -0.01em;
+      margin-right: 4px;
+    }
+
+    .model-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .model-select {
+      min-width: 260px;
+      background: var(--panel-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--sans);
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .model-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .models-status {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #25252c;
+      border-color: #3a3a44;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      padding: 7px 16px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      display: inline-block;
+    }
+
+    /* Main 3-Column Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr 340px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .col-params {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .text-input {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .key-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .warn-text {
+      font-size: 11.5px;
+      color: var(--amber);
+      line-height: 1.35;
+      margin: 0;
+    }
+
+    /* Sliders */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--text-strong);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--text-strong);
+      cursor: pointer;
+    }
+
+    .num-input {
+      width: 62px;
+      background: var(--panel-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      text-align: right;
+      outline: none;
+    }
+
+    .num-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Pill Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-pill {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #2f2f38;
+      border-radius: 999px;
+      transition: background 0.18s;
+    }
+
+    .slider-pill::before {
+      content: "";
+      position: absolute;
+      height: 13px;
+      width: 13px;
+      left: 3px;
+      bottom: 3px;
+      background: var(--text-strong);
+      border-radius: 50%;
+      transition: transform 0.18s;
+    }
+
+    .switch input:checked + .slider-pill {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider-pill::before {
+      transform: translateX(15px);
+    }
+
+    .switch input:disabled + .slider-pill {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .toggle-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    .reset-wrap {
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    .reset-wrap .btn {
+      width: 100%;
+    }
+
+    /* Center Column */
+    .col-chat {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    #transcript {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 85%;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      color: var(--text-strong);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg-assistant {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px 15px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      word-break: break-word;
+      width: fit-content;
+      max-width: 85%;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .msg-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-zero {
+      background: var(--blue-dim);
+      color: var(--blue);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+    }
+
+    .badge-one {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 165, 36, 0.35);
+    }
+
+    .badge-few {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .msg-error {
+      align-self: flex-start;
+      background: var(--red-dim);
+      border: 1px solid rgba(242, 107, 107, 0.4);
+      color: var(--red);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      max-width: 85%;
+      white-space: pre-wrap;
+    }
+
+    .msg-assistant pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      position: relative;
+      margin: 8px 0;
+    }
+
+    .msg-assistant code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .msg-assistant pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .code-copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .code-copy-btn:hover {
+      color: var(--text-strong);
+    }
+
+    details.thinking-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    details.thinking-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--amber);
+      user-select: none;
+    }
+
+    details.thinking-box pre {
+      margin: 6px 0 0;
+      border: none;
+      padding: 0;
+      white-space: pre-wrap;
+      color: var(--muted);
+    }
+
+    /* Composer */
+    .composer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    #prompt {
+      width: 100%;
+      min-height: 170px;
+      resize: vertical;
+      background: var(--panel-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    #prompt:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .composer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .shortcut-hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Right Sidebar */
+    .col-insights {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .panel-sub {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: fit-content;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .verdict-zero {
+      background: var(--blue-dim);
+      color: var(--blue);
+      border: 1px solid rgba(96, 165, 250, 0.4);
+    }
+
+    .verdict-one {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 165, 36, 0.45);
+    }
+
+    .verdict-few {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .rule-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px 0 0;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.35;
+    }
+
+    .rule-match {
+      color: var(--text-strong);
+    }
+
+    .rule-miss {
+      color: var(--faint);
+    }
+
+    .rule-icon {
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+
+    .rule-match .rule-icon {
+      color: var(--green);
+    }
+
+    .rule-snippet {
+      color: var(--amber);
+    }
+
+    .rule-subnote {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 2px;
+    }
+
+    /* Speed Grid */
+    .speed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .speed-cell {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .speed-val {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-strong);
+    }
+
+    .speed-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+
+    /* Token Usage Table */
+    .token-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .token-table td {
+      padding: 5px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .token-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .token-table td:first-child {
+      color: var(--text);
+    }
+
+    .token-table td:last-child {
+      text-align: right;
+      font-family: var(--mono);
+      color: var(--text-strong);
+      font-weight: 600;
+    }
+
+    /* Code Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-strong);
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .code-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    .modal pre {
+      margin: 0;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Responsive <= 1100px */
+    @media (max-width: 1100px) {
+      body {
+        height: auto;
+      }
+      .layout {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+      }
+      .col-params, .col-insights {
+        border-right: none;
+        border-left: none;
+        border-bottom: 1px solid var(--border);
+      }
+      #transcript {
+        min-height: 220px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Header Bar -->
+  <header class="topbar">
+    <h1>LLM Playground</h1>
+    <div class="model-wrap">
+      <select id="modelSelect" class="model-select" aria-label="Model">
+        <optgroup id="modelOptgroup" label="Fallback list (not loaded from the API)">
+          <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+          <option value="llama-3.3-70b-versatile" selected>llama-3.3-70b-versatile</option>
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b · reasoning, web search</option>
+          <option value="openai/gpt-oss-20b">openai/gpt-oss-20b · reasoning, web search</option>
+          <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b · reasoning</option>
+        </optgroup>
+      </select>
+      <span id="modelsStatus" class="models-status">Fallback list — paste a key to load live models</span>
+    </div>
+    <button id="viewCodeBtn" class="btn" type="button">View code</button>
+    <div class="spacer"></div>
+    <span class="live-badge"><span class="live-dot"></span> LIVE — real API calls</span>
+  </header>
+
+  <!-- Main 3-Column Layout -->
+  <main class="layout">
+    <!-- Left Sidebar: Parameters & Controls -->
+    <aside class="col-params">
+      <div class="field">
+        <label class="field-label" for="apiKey">Groq API key</label>
+        <input id="apiKey" class="text-input" type="password" placeholder="gsk_..." autocomplete="off" />
+        <div class="key-actions">
+          <label class="check-label">
+            <input id="rememberKey" type="checkbox" />
+            Remember key in this tab
+          </label>
+          <button id="clearKeyBtn" class="btn btn-sm" type="button">Clear key</button>
+        </div>
+        <p class="hint">Your key stays in this browser and is sent nowhere except Groq.</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="tempRange">Temperature</label>
+        <div class="slider-row">
+          <input id="tempRange" type="range" min="0" max="2" step="0.05" value="0.7" />
+          <input id="tempNum" class="num-input" type="number" min="0" max="2" step="0.05" value="0.7" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="maxTokensRange">Max tokens</label>
+        <div class="slider-row">
+          <input id="maxTokensRange" type="range" min="50" max="1000" step="50" value="300" />
+          <input id="maxTokensNum" class="num-input" type="number" min="50" max="1000" step="50" value="300" />
+        </div>
+        <p class="hint">Free-tier accounts are capped on tokens per minute, so keep this small while exploring. On reasoning models this budget INCLUDES the thinking tokens — set it too low and you get thinking but no answer.</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="stopSeq">Stop sequences</label>
+        <input id="stopSeq" class="text-input" type="text" placeholder="e.g. Input:, ###" />
+        <p class="hint">Comma separated, at most 4. Only sent when not empty.</p>
+      </div>
+
+      <div class="field">
+        <div class="toggle-row">
+          <label class="switch">
+            <input id="webSearchToggle" type="checkbox" disabled />
+            <span class="slider-pill"></span>
+          </label>
+          <span class="toggle-title">Web search</span>
+        </div>
+        <p id="webSearchWarn" class="warn-text">This model has no web search (GPT-OSS models only).</p>
+        <p class="hint">Costs extra input tokens and extra seconds before the model writes a single word.</p>
+      </div>
+
+      <div class="field">
+        <div class="toggle-row">
+          <label class="switch">
+            <input id="reasoningToggle" type="checkbox" disabled />
+            <span class="slider-pill"></span>
+          </label>
+          <span class="toggle-title">Reasoning</span>
+        </div>
+        <p id="reasoningWarn" class="warn-text">This model has no reasoning mode.</p>
+        <p class="hint">Reasoning models spend tokens thinking before they answer — you pay for tokens you never see, and they count against your tokens-per-minute quota. Leave this off while you explore.</p>
+      </div>
+
+      <div class="reset-wrap">
+        <button id="resetBtn" class="btn" type="button">Reset conversation</button>
+      </div>
+    </aside>
+
+    <!-- Center Column: Chat Transcript & Composer -->
+    <section class="col-chat">
+      <div id="transcript" aria-live="polite"></div>
+
+      <div class="composer">
+        <textarea id="prompt" spellcheck="false">Classify the sentiment of each review.
+
+Input: The battery lasts all day, love it.
+Output: positive
+
+Input: Screen cracked after one week.
+Output: negative
+
+Input: The camera is decent for the price.
+Output:</textarea>
+        <div class="composer-footer">
+          <span class="shortcut-hint">Ctrl+Enter (Windows/Linux) or Cmd+Enter (Mac) to submit · Esc to stop</span>
+          <button id="submitBtn" class="btn btn-primary" type="button">Submit</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Prompt Analysis, Speed, Token Usage -->
+    <aside class="col-insights">
+      <section class="panel">
+        <h2 class="panel-title">Prompt analysis</h2>
+        <p class="panel-sub">Analysing the prompt box (updates as you type).</p>
+        <div id="shotVerdict" class="verdict verdict-few">FEW-SHOT (2)</div>
+        <p class="hint">Example count = the largest count from any single rule (rules overlap, so they are never added up).</p>
+        <ul id="ruleList" class="rule-list"></ul>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Speed (last reply)</h2>
+        <div class="speed-grid">
+          <div class="speed-cell">
+            <span id="metricTtft" class="speed-val">–</span>
+            <span class="speed-lbl">ms to first answer token</span>
+          </div>
+          <div class="speed-cell">
+            <span id="metricTotalSec" class="speed-val">–</span>
+            <span class="speed-lbl">seconds total</span>
+          </div>
+          <div class="speed-cell">
+            <span id="metricTps" class="speed-val">–</span>
+            <span class="speed-lbl">tokens / second</span>
+          </div>
+        </div>
+        <p class="hint">Web search and thinking both delay the first token — that is what they cost you in time.</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Token usage</h2>
+        <table class="token-table">
+          <tbody>
+            <tr><td>Input tokens</td><td id="tokInput">–</td></tr>
+            <tr><td>Reasoning tokens</td><td id="tokReasoning">–</td></tr>
+            <tr><td>Output tokens</td><td id="tokOutput">–</td></tr>
+            <tr><td>Total</td><td id="tokTotal">–</td></tr>
+            <tr><td>Tokens left this minute</td><td id="tokRemaining">–</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">Input grows every turn because the entire conversation is re-sent on each request — the API remembers nothing.</p>
+        <p class="hint">Every API call in production runs against a quota like this one. Watching it drain is the lesson.</p>
+      </section>
+    </aside>
+  </main>
+
+  <!-- View Code Modal -->
+  <div id="codeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">This request as code</h2>
+        <button id="closeModalBtn" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">Built from the current sliders, conversation and the text in the prompt box. The key is never printed — set the <code>GROQ_API_KEY</code> environment variable before running these.</p>
+        <div>
+          <div class="code-section-head">
+            <span>curl</span>
+            <button id="copyCurlBtn" class="btn btn-sm" type="button">Copy</button>
+          </div>
+          <pre id="curlPreview"></pre>
+        </div>
+        <div>
+          <div class="code-section-head">
+            <span>Python (OpenAI client pointed at Groq)</span>
+            <button id="copyPyBtn" class="btn btn-sm" type="button">Copy</button>
+          </div>
+          <pre id="pyPreview"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const GROQ_BASE = "https://api.groq.com/openai/v1";
+      const STORAGE_KEY = "groq_playground_api_key";
+
+      const FALLBACK_MODELS = [
+        { id: "llama-3.1-8b-instant", label: "llama-3.1-8b-instant" },
+        { id: "llama-3.3-70b-versatile", label: "llama-3.3-70b-versatile", default: true },
+        { id: "openai/gpt-oss-120b", label: "openai/gpt-oss-120b · reasoning, web search" },
+        { id: "openai/gpt-oss-20b", label: "openai/gpt-oss-20b · reasoning, web search" },
+        { id: "qwen/qwen3.8-27b", label: "qwen/qwen3.8-27b · reasoning" }
+      ];
+
+      // DOM elements
+      const modelSelect = document.getElementById("modelSelect");
+      const modelOptgroup = document.getElementById("modelOptgroup");
+      const modelsStatus = document.getElementById("modelsStatus");
+      const apiKeyInput = document.getElementById("apiKey");
+      const rememberKeyCheckbox = document.getElementById("rememberKey");
+      const clearKeyBtn = document.getElementById("clearKeyBtn");
+
+      const tempRange = document.getElementById("tempRange");
+      const tempNum = document.getElementById("tempNum");
+      const maxTokensRange = document.getElementById("maxTokensRange");
+      const maxTokensNum = document.getElementById("maxTokensNum");
+      const stopSeqInput = document.getElementById("stopSeq");
+
+      const webSearchToggle = document.getElementById("webSearchToggle");
+      const webSearchWarn = document.getElementById("webSearchWarn");
+      const reasoningToggle = document.getElementById("reasoningToggle");
+      const reasoningWarn = document.getElementById("reasoningWarn");
+
+      const resetBtn = document.getElementById("resetBtn");
+      const transcript = document.getElementById("transcript");
+      const promptInput = document.getElementById("prompt");
+      const submitBtn = document.getElementById("submitBtn");
+
+      const shotVerdict = document.getElementById("shotVerdict");
+      const ruleList = document.getElementById("ruleList");
+
+      const metricTtft = document.getElementById("metricTtft");
+      const metricTotalSec = document.getElementById("metricTotalSec");
+      const metricTps = document.getElementById("metricTps");
+
+      const tokInput = document.getElementById("tokInput");
+      const tokReasoning = document.getElementById("tokReasoning");
+      const tokOutput = document.getElementById("tokOutput");
+      const tokTotal = document.getElementById("tokTotal");
+      const tokRemaining = document.getElementById("tokRemaining");
+
+      const viewCodeBtn = document.getElementById("viewCodeBtn");
+      const codeModal = document.getElementById("codeModal");
+      const closeModalBtn = document.getElementById("closeModalBtn");
+      const curlPreview = document.getElementById("curlPreview");
+      const pyPreview = document.getElementById("pyPreview");
+      const copyCurlBtn = document.getElementById("copyCurlBtn");
+      const copyPyBtn = document.getElementById("copyPyBtn");
+
+      // State
+      let conversation = [];
+      let activeController = null;
+      let modelsLoadTimeout = null;
+      let lastLoadedKey = "";
+
+      // Restore remembered key from sessionStorage (tab-scoped)
+      const savedKey = sessionStorage.getItem(STORAGE_KEY);
+      if (savedKey) {
+        apiKeyInput.value = savedKey;
+        rememberKeyCheckbox.checked = true;
+        loadLiveModels(savedKey);
+      }
+
+      // Sync sliders and number inputs
+      function bindSlider(rangeEl, numEl) {
+        rangeEl.addEventListener("input", () => {
+          numEl.value = rangeEl.value;
+        });
+        numEl.addEventListener("input", () => {
+          const v = parseFloat(numEl.value);
+          if (!Number.isNaN(v)) {
+            rangeEl.value = Math.min(parseFloat(rangeEl.max), Math.max(parseFloat(rangeEl.min), v));
+          }
+        });
+      }
+      bindSlider(tempRange, tempNum);
+      bindSlider(maxTokensRange, maxTokensNum);
+
+      // Model capabilities
+      function updateModelCapabilities() {
+        const model = modelSelect.value.toLowerCase();
+        const isGptOss = model.includes("gpt-oss");
+        const isQwenReasoning = model.includes("qwen");
+        const isDeepSeekR1 = model.includes("r1") || model.includes("reasoning");
+
+        if (isGptOss) {
+          webSearchToggle.disabled = false;
+          webSearchWarn.style.display = "none";
+        } else {
+          webSearchToggle.checked = false;
+          webSearchToggle.disabled = true;
+          webSearchWarn.style.display = "block";
+        }
+
+        if (isGptOss) {
+          reasoningToggle.checked = true;
+          reasoningToggle.disabled = true;
+          reasoningWarn.textContent = "This model always thinks — you pay for it either way.";
+          reasoningWarn.style.display = "block";
+        } else if (isQwenReasoning || isDeepSeekR1) {
+          reasoningToggle.disabled = false;
+          reasoningWarn.style.display = "none";
+        } else {
+          reasoningToggle.checked = false;
+          reasoningToggle.disabled = true;
+          reasoningWarn.textContent = "This model has no reasoning mode.";
+          reasoningWarn.style.display = "block";
+        }
+      }
+      modelSelect.addEventListener("change", updateModelCapabilities);
+      updateModelCapabilities();
+
+      // API Key handling & live model loading
+      function syncKeyStorage() {
+        const key = apiKeyInput.value.trim();
+        if (rememberKeyCheckbox.checked && key) {
+          sessionStorage.setItem(STORAGE_KEY, key);
+        } else {
+          sessionStorage.removeItem(STORAGE_KEY);
+        }
+      }
+
+      apiKeyInput.addEventListener("input", () => {
+        syncKeyStorage();
+        const key = apiKeyInput.value.trim();
+        clearTimeout(modelsLoadTimeout);
+        if (key.startsWith("gsk_") && key.length > 20 && key !== lastLoadedKey) {
+          modelsLoadTimeout = setTimeout(() => loadLiveModels(key), 350);
+        } else if (!key) {
+          restoreFallbackModels();
+        }
+      });
+
+      rememberKeyCheckbox.addEventListener("change", syncKeyStorage);
+
+      clearKeyBtn.addEventListener("click", () => {
+        apiKeyInput.value = "";
+        rememberKeyCheckbox.checked = false;
+        sessionStorage.removeItem(STORAGE_KEY);
+        lastLoadedKey = "";
+        restoreFallbackModels();
+      });
+
+      function restoreFallbackModels() {
+        const prev = modelSelect.value;
+        modelOptgroup.label = "Fallback list (not loaded from the API)";
+        modelOptgroup.innerHTML = "";
+        FALLBACK_MODELS.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.label;
+          if (m.id === prev || (!prev && m.default)) opt.selected = true;
+          modelOptgroup.appendChild(opt);
+        });
+        modelsStatus.textContent = "Fallback list — paste a key to load live models";
+        updateModelCapabilities();
+      }
+
+      async function loadLiveModels(key) {
+        modelsStatus.textContent = "Loading live models from Groq…";
+        try {
+          const res = await fetch(`${GROQ_BASE}/models`, {
+            headers: { Authorization: `Bearer ${key}` }
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const chatModels = (data.data || [])
+            .filter(m => m.active !== false && !/whisper|tts|playai|guard/i.test(m.id))
+            .sort((a, b) => a.id.localeCompare(b.id));
+
+          if (chatModels.length === 0) {
+            throw new Error("No chat models returned");
+          }
+
+          lastLoadedKey = key;
+          const prev = modelSelect.value;
+          modelOptgroup.label = `Live Groq models (${chatModels.length})`;
+          modelOptgroup.innerHTML = "";
+
+          let matchedPrev = false;
+          chatModels.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            const tags = [];
+            if (m.id.includes("gpt-oss")) tags.push("reasoning", "web search");
+            else if (m.id.includes("qwen") || m.id.includes("r1")) tags.push("reasoning");
+            opt.textContent = tags.length ? `${m.id} · ${tags.join(", ")}` : m.id;
+            if (m.id === prev) {
+              opt.selected = true;
+              matchedPrev = true;
+            }
+            modelOptgroup.appendChild(opt);
+          });
+
+          if (!matchedPrev) {
+            const defaultOpt = Array.from(modelOptgroup.children).find(o => o.value === "llama-3.3-70b-versatile");
+            if (defaultOpt) defaultOpt.selected = true;
+          }
+
+          modelsStatus.textContent = `Loaded ${chatModels.length} live models from Groq`;
+          updateModelCapabilities();
+        } catch (err) {
+          modelsStatus.textContent = `Could not load live models (${err.message}) — using fallback list`;
+        }
+      }
+
+      // ============================================================
+      // Prompt Analysis: Zero-Shot (0) / One-Shot (1) / Few-Shot (2+)
+      // ============================================================
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function analyzePrompt(text) {
+        const lines = text.split(/\r?\n/);
+
+        // 1. Input: / Output: pairs with an answer
+        let inputOutputPairs = [];
+        let emptyOutputCount = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const m = lines[i].match(/^\s*Output\s*:\s*(.*)$/i);
+          if (m) {
+            const ans = m[1].trim();
+            // Check if preceded by an Input: somewhere above
+            const hasInputAbove = lines.slice(0, i).some(l => /^\s*Input\s*:/i.test(l));
+            if (hasInputAbove) {
+              if (ans.length > 0) {
+                inputOutputPairs.push(`Output: ${ans}`);
+              } else {
+                emptyOutputCount++;
+              }
+            }
+          }
+        }
+
+        // 2. Q: / A: pairs with an answer
+        let qaPairs = [];
+        let emptyACount = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const m = lines[i].match(/^\s*A(?:nswer)?\s*:\s*(.*)$/i);
+          if (m && /^\s*A\s*:/i.test(lines[i])) {
+            const ans = m[1].trim();
+            const hasQAbove = lines.slice(0, i).some(l => /^\s*Q\s*:/i.test(l));
+            if (hasQAbove) {
+              if (ans.length > 0) {
+                qaPairs.push(`A: ${ans}`);
+              } else {
+                emptyACount++;
+              }
+            }
+          }
+        }
+
+        // 3. Labelled pairs (Input:/Output:, Question:/Answer:, Example:, Prompt:/Response:, Text:/Label:, Review:/Sentiment:)
+        const labelPattern = /^\s*(Output|Answer|Response|Sentiment|Label|Result|Target|Completion)\s*:\s*(.*)$/i;
+        let labelledPairs = [];
+        let emptyLabelledCount = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const m = lines[i].match(labelPattern);
+          if (m) {
+            const val = m[2].trim();
+            if (val.length > 0) {
+              labelledPairs.push(`${m[1]}: ${val}`);
+            } else {
+              emptyLabelledCount++;
+            }
+          }
+        }
+
+        // 4. Lines with text on both sides of -> or =>
+        let arrowPairs = [];
+        for (const line of lines) {
+          const m = line.match(/^\s*(.+?)\s*(?:->|=>)\s*(.+?)\s*$/);
+          if (m && m[1].trim().length > 0 && m[2].trim().length > 0) {
+            arrowPairs.push(`${m[1].trim()} -> ${m[2].trim()}`);
+          }
+        }
+
+        // 5. Quoted pairs like "x" -> "y"
+        let quotedPairs = [];
+        for (const line of lines) {
+          const m = line.match(/(["'][^"']+["'])\s*(?:->|=>|:)\s*(["'][^"']+["'])/);
+          if (m) {
+            quotedPairs.push(`${m[1]} -> ${m[2]}`);
+          }
+        }
+
+        // 6. Blocks separated by ### or ---
+        const blocks = text.split(/\n\s*(?:###|---)\s*\n/).map(b => b.trim()).filter(Boolean);
+        let separatorExampleCount = 0;
+        if (blocks.length >= 2) {
+          // If the last block looks like a trailing prompt/query without answer, count completed example blocks before it
+          const exampleBlocks = blocks.filter(b => /\n/.test(b) && !/:\s*$/.test(b));
+          separatorExampleCount = exampleBlocks.length;
+        }
+
+        // Example count = largest count from any single rule
+        const exampleCount = Math.max(
+          inputOutputPairs.length,
+          qaPairs.length,
+          labelledPairs.length,
+          arrowPairs.length,
+          quotedPairs.length,
+          separatorExampleCount
+        );
+
+        let shotType = "ZERO-SHOT";
+        let shotClass = "verdict-zero";
+        let badgeClass = "badge-zero";
+        if (exampleCount === 1) {
+          shotType = "ONE-SHOT";
+          shotClass = "verdict-one";
+          badgeClass = "badge-one";
+        } else if (exampleCount >= 2) {
+          shotType = "FEW-SHOT";
+          shotClass = "verdict-few";
+          badgeClass = "badge-few";
+        }
+
+        // Technique detectors
+        const hasCoT = /\b(step[- ]by[- ]step|chain of thought|think through|show your reasoning|explain your reasoning)\b/i.test(text);
+        const hasRole = /\b(you are an?|act as an?|pretend to be|as an expert|your role is)\b/i.test(text);
+        const hasNegative = /\b(do not|don't|never|avoid|must not|without using|no explanation)\b/i.test(text);
+        const hasFormat = /\b(json|markdown|bullet points?|table|csv|xml|yaml|one word|single sentence|numbered list)\b/i.test(text);
+
+        const rules = [
+          {
+            matched: inputOutputPairs.length > 0,
+            label: "Input: / Output: pairs with an answer",
+            matches: inputOutputPairs,
+            emptyNote: emptyOutputCount ? `${emptyOutputCount} empty Output: ignored — that is the question, not an example.` : ""
+          },
+          {
+            matched: qaPairs.length > 0,
+            label: "Q: / A: pairs with an answer",
+            matches: qaPairs,
+            emptyNote: emptyACount ? `${emptyACount} empty A: ignored — that is the question, not an example.` : ""
+          },
+          {
+            matched: labelledPairs.length > 0,
+            label: 'Labelled pairs "Input:" / "Output:" with an answer',
+            matches: labelledPairs,
+            emptyNote: emptyLabelledCount ? `${emptyLabelledCount} empty answer ignored — that is the question.` : ""
+          },
+          {
+            matched: arrowPairs.length > 0,
+            label: "Lines with text on both sides of -> or =>",
+            matches: arrowPairs
+          },
+          {
+            matched: quotedPairs.length > 0,
+            label: 'Quoted pairs like "x" -> "y"',
+            matches: quotedPairs
+          },
+          {
+            matched: separatorExampleCount > 0,
+            label: "Blocks separated by ### or ---",
+            matches: separatorExampleCount > 0 ? [`${separatorExampleCount} block(s)`] : []
+          },
+          {
+            matched: hasCoT,
+            simple: true,
+            label: hasCoT ? "Chain-of-Thought: detected" : "Chain-of-Thought: not detected"
+          },
+          {
+            matched: hasRole,
+            simple: true,
+            label: hasRole ? "Role prompting: detected" : "Role prompting: not detected"
+          },
+          {
+            matched: hasNegative,
+            simple: true,
+            label: hasNegative ? "Negative constraint: detected" : "Negative constraint: not detected"
+          },
+          {
+            matched: hasFormat,
+            simple: true,
+            label: hasFormat ? "Format constraint: detected" : "Format constraint: not detected"
+          }
+        ];
+
+        return { exampleCount, shotType, shotClass, badgeClass, rules };
+      }
+
+      function renderPromptAnalysis() {
+        const analysis = analyzePrompt(promptInput.value);
+        shotVerdict.className = `verdict ${analysis.shotClass}`;
+        shotVerdict.textContent = `${analysis.shotType} (${analysis.exampleCount})`;
+
+        ruleList.innerHTML = "";
+        analysis.rules.forEach(r => {
+          const li = document.createElement("li");
+          li.className = `rule-item ${r.matched ? "rule-match" : "rule-miss"}`;
+
+          const icon = document.createElement("span");
+          icon.className = "rule-icon";
+          icon.textContent = r.matched ? "✓" : "✗";
+
+          const body = document.createElement("div");
+          if (r.simple) {
+            body.textContent = r.label;
+          } else if (r.matched) {
+            const quoted = r.matches
+              .slice(0, 3)
+              .map(m => `<span class="rule-snippet">“${escapeHtml(m)}”</span>`)
+              .join(", ");
+            const extra = r.matches.length > 3 ? ` (+${r.matches.length - 3} more)` : "";
+            body.innerHTML = `${escapeHtml(r.label)}: <strong>${r.matches.length}</strong> — ${quoted}${extra}`;
+          } else {
+            body.textContent = `${r.label}: none found`;
+          }
+
+          if (r.emptyNote) {
+            const note = document.createElement("span");
+            note.className = "rule-subnote";
+            note.textContent = r.emptyNote;
+            body.appendChild(note);
+          }
+
+          li.appendChild(icon);
+          li.appendChild(body);
+          ruleList.appendChild(li);
+        });
+
+        return analysis;
+      }
+
+      promptInput.addEventListener("input", renderPromptAnalysis);
+      renderPromptAnalysis();
+
+      // ============================================================
+      // Markdown / Code Rendering for Assistant Messages
+      // ============================================================
+      function renderMarkdownSafe(text) {
+        // Extract fenced code blocks first
+        const parts = text.split(/(```[\s\S]*?```)/g);
+        const frag = document.createDocumentFragment();
+
+        parts.forEach(part => {
+          if (part.startsWith("```") && part.endsWith("```")) {
+            const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
+            const pre = document.createElement("pre");
+            const code = document.createElement("code");
+            code.textContent = inner;
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "code-copy-btn";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", () => {
+              navigator.clipboard.writeText(inner);
+              copyBtn.textContent = "Copied";
+              setTimeout(() => (copyBtn.textContent = "Copy"), 1200);
+            });
+            pre.appendChild(copyBtn);
+            pre.appendChild(code);
+            frag.appendChild(pre);
+          } else if (part) {
+            const span = document.createElement("span");
+            let html = escapeHtml(part)
+              .replace(/`([^`]+)`/g, "<code>$1</code>")
+              .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+              .replace(/\n/g, "<br>");
+            span.innerHTML = html;
+            frag.appendChild(span);
+          }
+        });
+        return frag;
+      }
+
+      // Split <think>...</think> blocks if model emits inline reasoning tags
+      function splitThinking(text) {
+        const match = text.match(/<think>([\s\S]*?)(?:<\/think>|$)([\s\S]*)/);
+        if (!match) return { thinking: "", answer: text };
+        return { thinking: match[1].trim(), answer: match[2].trimStart() };
+      }
+
+      // ============================================================
+      // Build Request Payload
+      // ============================================================
+      function getStopSequences() {
+        const raw = stopSeqInput.value.trim();
+        if (!raw) return undefined;
+        const arr = raw.split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
+        return arr.length ? arr : undefined;
+      }
+
+      function buildPayload(messages) {
+        const model = modelSelect.value;
+        const payload = {
+          model,
+          messages,
+          temperature: parseFloat(tempNum.value),
+          max_tokens: parseInt(maxTokensNum.value, 10),
+          stream: true,
+          stream_options: { include_usage: true }
+        };
+        const stops = getStopSequences();
+        if (stops) payload.stop = stops;
+        return payload;
+      }
+
+      // ============================================================
+      // Submit & Stream from Groq API
+      // ============================================================
+      async function submitPrompt() {
+        if (activeController) {
+          activeController.abort();
+          return;
+        }
+
+        const key = apiKeyInput.value.trim();
+        const promptText = promptInput.value;
+        if (!key) {
+          appendError("Please paste your Groq API key (gsk_...) in the left sidebar before submitting.");
+          apiKeyInput.focus();
+          return;
+        }
+        if (!promptText.trim()) {
+          return;
+        }
+
+        const analysis = renderPromptAnalysis();
+
+        // Append user bubble
+        const userWrap = document.createElement("div");
+        userWrap.className = "msg msg-user";
+        userWrap.textContent = promptText;
+        transcript.appendChild(userWrap);
+
+        // Append assistant bubble placeholder
+        const assistantWrap = document.createElement("div");
+        assistantWrap.className = "msg msg-assistant";
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        const modelTag = document.createElement("span");
+        modelTag.textContent = modelSelect.value;
+        const shotBadge = document.createElement("span");
+        shotBadge.className = `msg-badge ${analysis.badgeClass}`;
+        shotBadge.textContent = `${analysis.shotType} (${analysis.exampleCount})`;
+        meta.appendChild(modelTag);
+        meta.appendChild(shotBadge);
+
+        const bodyEl = document.createElement("div");
+        bodyEl.textContent = "Thinking…";
+
+        assistantWrap.appendChild(meta);
+        assistantWrap.appendChild(bodyEl);
+        transcript.appendChild(assistantWrap);
+        transcript.scrollTop = transcript.scrollHeight;
+
+        const nextMessages = [...conversation, { role: "user", content: promptText }];
+        const payload = buildPayload(nextMessages);
+
+        activeController = new AbortController();
+        submitBtn.textContent = "Stop";
+
+        const startTime = performance.now();
+        let firstTokenTime = null;
+        let fullContent = "";
+        let fullReasoning = "";
+        let usage = null;
+
+        try {
+          const response = await fetch(`${GROQ_BASE}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${key}`
+            },
+            body: JSON.stringify(payload),
+            signal: activeController.signal
+          });
+
+          const remainingTokens = response.headers.get("x-ratelimit-remaining-tokens");
+          if (remainingTokens !== null) {
+            tokRemaining.textContent = remainingTokens;
+          }
+
+          if (!response.ok) {
+            let errMsg = `HTTP ${response.status} ${response.statusText}`;
+            try {
+              const errJson = await response.json();
+              if (errJson?.error?.message) errMsg = errJson.error.message;
+            } catch (_) {}
+            throw new Error(errMsg);
+          }
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed || !trimmed.startsWith("data:")) continue;
+              const dataStr = trimmed.slice(5).trim();
+              if (dataStr === "[DONE]") continue;
+
+              let chunk;
+              try {
+                chunk = JSON.parse(dataStr);
+              } catch {
+                continue;
+              }
+
+              if (chunk.usage) usage = chunk.usage;
+              if (chunk.x_groq?.usage) usage = chunk.x_groq.usage;
+
+              const delta = chunk.choices?.[0]?.delta;
+              if (delta) {
+                if (delta.reasoning || delta.reasoning_content) {
+                  fullReasoning += delta.reasoning || delta.reasoning_content;
+                }
+                if (delta.content) {
+                  if (firstTokenTime === null) {
+                    firstTokenTime = performance.now();
+                  }
+                  fullContent += delta.content;
+                }
+                renderAssistantContent(bodyEl, fullReasoning, fullContent);
+                transcript.scrollTop = transcript.scrollHeight;
+              }
+            }
+          }
+
+          const endTime = performance.now();
+          const totalSec = (endTime - startTime) / 1000;
+          const ttftMs = firstTokenTime !== null ? Math.round(firstTokenTime - startTime) : Math.round(endTime - startTime);
+
+          metricTtft.textContent = ttftMs.toString();
+          metricTotalSec.textContent = totalSec.toFixed(2);
+
+          if (usage) {
+            const promptTok = usage.prompt_tokens ?? "–";
+            const completionTok = usage.completion_tokens ?? 0;
+            const reasoningTok = usage.completion_tokens_details?.reasoning_tokens ?? (fullReasoning ? "included" : "0");
+            const totalTok = usage.total_tokens ?? "–";
+
+            tokInput.textContent = promptTok;
+            tokReasoning.textContent = reasoningTok;
+            tokOutput.textContent = completionTok;
+            tokTotal.textContent = totalTok;
+
+            if (completionTok > 0 && totalSec > 0) {
+              metricTps.textContent = (completionTok / totalSec).toFixed(1);
+            }
+          } else {
+            metricTps.textContent = "–";
+          }
+
+          // Commit turn to conversation history
+          conversation = [...nextMessages, { role: "assistant", content: fullContent }];
+        } catch (err) {
+          if (err.name === "AbortError") {
+            if (!fullContent) {
+              assistantWrap.remove();
+            }
+          } else {
+            assistantWrap.remove();
+            appendError(`Groq API Error: ${err.message}`);
+          }
+        } finally {
+          activeController = null;
+          submitBtn.textContent = "Submit";
+        }
+      }
+
+      function renderAssistantContent(container, reasoningText, contentText) {
+        container.innerHTML = "";
+        const split = splitThinking(contentText);
+        const combinedReasoning = [reasoningText, split.thinking].filter(Boolean).join("\n").trim();
+
+        if (combinedReasoning) {
+          const details = document.createElement("details");
+          details.className = "thinking-box";
+          const summary = document.createElement("summary");
+          summary.textContent = "Reasoning / thinking";
+          const pre = document.createElement("pre");
+          pre.textContent = combinedReasoning;
+          details.appendChild(summary);
+          details.appendChild(pre);
+          container.appendChild(details);
+        }
+
+        if (split.answer) {
+          container.appendChild(renderMarkdownSafe(split.answer));
+        } else if (!combinedReasoning) {
+          container.textContent = "Thinking…";
+        }
+      }
+
+      function appendError(msg) {
+        const errDiv = document.createElement("div");
+        errDiv.className = "msg-error";
+        errDiv.textContent = msg;
+        transcript.appendChild(errDiv);
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+
+      submitBtn.addEventListener("click", submitPrompt);
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          submitPrompt();
+        } else if (e.key === "Escape") {
+          if (codeModal.classList.contains("open")) {
+            codeModal.classList.remove("open");
+          } else if (activeController) {
+            activeController.abort();
+          }
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        if (activeController) activeController.abort();
+        conversation = [];
+        transcript.innerHTML = "";
+        metricTtft.textContent = "–";
+        metricTotalSec.textContent = "–";
+        metricTps.textContent = "–";
+        tokInput.textContent = "–";
+        tokReasoning.textContent = "–";
+        tokOutput.textContent = "–";
+        tokTotal.textContent = "–";
+        tokRemaining.textContent = "–";
+      });
+
+      // ============================================================
+      // View Code Modal
+      // ============================================================
+      function updateCodeModal() {
+        const messages = [...conversation, { role: "user", content: promptInput.value }];
+        const bodyObj = {
+          model: modelSelect.value,
+          messages,
+          temperature: parseFloat(tempNum.value),
+          max_tokens: parseInt(maxTokensNum.value, 10)
+        };
+        const stops = getStopSequences();
+        if (stops) bodyObj.stop = stops;
+
+        const jsonStr = JSON.stringify(bodyObj, null, 2);
+
+        curlPreview.textContent =
+`curl https://api.groq.com/openai/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $GROQ_API_KEY" \\
+  -d '${jsonStr.replace(/'/g, "'\\''")}'`;
+
+        pyPreview.textContent =
+`import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["GROQ_API_KEY"],
+    base_url="https://api.groq.com/openai/v1",
+)
+
+response = client.chat.completions.create(
+    model=${JSON.stringify(bodyObj.model)},
+    messages=${JSON.stringify(messages, null, 4)},
+    temperature=${bodyObj.temperature},
+    max_tokens=${bodyObj.max_tokens},${stops ? `\n    stop=${JSON.stringify(stops)},` : ""}
+)
+
+print(response.choices[0].message.content)`;
+      }
+
+      viewCodeBtn.addEventListener("click", () => {
+        updateCodeModal();
+        codeModal.classList.add("open");
+      });
+
+      closeModalBtn.addEventListener("click", () => {
+        codeModal.classList.remove("open");
+      });
+
+      codeModal.addEventListener("click", (e) => {
+        if (e.target === codeModal) codeModal.classList.remove("open");
+      });
+
+      function bindCopyBtn(btn, targetEl) {
+        btn.addEventListener("click", () => {
+          navigator.clipboard.writeText(targetEl.textContent);
+          const orig = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(() => (btn.textContent = orig), 1200);
+        });
+      }
+      bindCopyBtn(copyCurlBtn, curlPreview);
+      bindCopyBtn(copyPyBtn, pyPreview);
+    })();
+  </script>
+</body>
+</html>
